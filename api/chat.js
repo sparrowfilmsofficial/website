@@ -74,11 +74,13 @@ module.exports = async function handler(req, res) {
     const systemMessage = { role: 'system', content: getSystemPrompt(infoContext) };
     const fullMessages = [systemMessage, ...userConversation];
 
-    const configuredModel = process.env.LLM_MODEL || 'minimaxai/minimax-m3';
+    const configuredModel = process.env.LLM_MODEL || 'nvidia/nemotron-3-super-120b-a12b';
     const modelsToTry = Array.from(new Set([
       configuredModel,
-      'meta/llama-3.1-8b-instruct',
-      'meta/llama-3.3-70b-instruct'
+      'nvidia/nemotron-3-super-120b-a12b',
+      'minimaxai/minimax-m3',
+      'meta/llama-3.3-70b-instruct',
+      'meta/llama-3.1-8b-instruct'
     ]));
 
     let lastError = null;
@@ -87,7 +89,7 @@ module.exports = async function handler(req, res) {
     for (const modelName of modelsToTry) {
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 10000);
+        const timeoutId = setTimeout(() => controller.abort(), 20000);
 
         const response = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
           method: 'POST',
@@ -98,9 +100,9 @@ module.exports = async function handler(req, res) {
           body: JSON.stringify({
             model: modelName,
             messages: fullMessages,
-            temperature: 0.5,
-            top_p: 0.7,
-            max_tokens: 800
+            temperature: 0.6,
+            top_p: 0.95,
+            max_tokens: 1500
           }),
           signal: controller.signal
         });
@@ -109,7 +111,7 @@ module.exports = async function handler(req, res) {
         if (response.ok) {
           const data = await response.json();
           if (data.choices && data.choices[0] && data.choices[0].message) {
-            replyContent = data.choices[0].message.content;
+            replyContent = data.choices[0].message.content || data.choices[0].message.reasoning_content;
             break;
           }
         } else {
